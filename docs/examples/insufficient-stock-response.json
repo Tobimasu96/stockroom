@@ -1,0 +1,5 @@
+{
+    "code": "INSUFFICIENT_STOCK",
+    "field": "lines[1].quantity",
+    "message": "Only 1 unit of product 102 is available."
+}

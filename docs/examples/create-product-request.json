@@ -1,0 +1,6 @@
+{
+    "name": "Red Notebook",
+    "sku": "NOTEBOOK-RED",
+    "price": 4.50,
+    "lowStockThreshold": 5
+}

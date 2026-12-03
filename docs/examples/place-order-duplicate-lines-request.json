@@ -1,0 +1,13 @@
+{
+    "lines": [
+        {
+             "productId": 101,
+             "quantity": 2
+        },
+        {
+            "productId": 101,
+            "quantity": 3
+        }
+
+    ]
+}

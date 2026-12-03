@@ -1,0 +1,16 @@
+{
+    "items": [
+        {
+            "id": 105,
+            "sku": "NOTEBOOK-RED",
+            "name": "Red Notebook",
+            "price": 4.50,
+            "active": true,
+            "lowStockThreshold": 5
+        }
+    ],
+    "page": 2,
+    "size": 2,
+    "hasNext": false
+
+}
