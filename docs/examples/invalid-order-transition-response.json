@@ -1,0 +1,4 @@
+{
+    "code": "INVALID_ORDER_TRANSITION",
+    "message": "A cancelled order cannot be fulfilled"
+}

@@ -1,0 +1,5 @@
+{
+    "code": "INVALID_QUANTITY",
+    "field": "lines[1].quantity",
+    "message": "Quantity must be greater than zero."
+}
