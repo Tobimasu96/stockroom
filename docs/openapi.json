@@ -1,0 +1,768 @@
+{
+    "openapi": "3.1.2",
+    "info": {
+        "title": "Stockroom API",
+        "version": "0.1.0"
+    },
+    "paths": {
+        "/api/v1/products":{
+           "get": {
+            "summary": "List products",
+            "description": "Requires ADMIN or STAFF. If supplied, active filters by product status. Omitting active includes both active and archived products. Stockroom sorts matching products by ascending ID, then returns the requested page.",
+            "parameters": [
+                { "$ref": "#/components/parameters/PageNumber"},
+                { "$ref": "#/components/parameters/PageSize"},
+                {
+                    "name": "active",
+                    "in": "query",
+                    "schema": {
+                        "type": "boolean"
+                    }
+                }
+
+                ],
+                "responses": {
+                "200": {
+                    "$ref": "#/components/responses/ProductListSuccess"
+                            },
+
+                "400": {
+                   "$ref": "#/components/responses/InvalidProductListQuery"
+                },
+
+                "401": {
+                    "$ref": "#/components/responses/AuthenticationRequired"
+                },
+
+                "403": {
+                    "$ref": "#/components/responses/InsufficientRole"
+                }
+                }
+            },
+            "post": {
+                "summary": "Create a product",
+                "description": "Requires ADMIN",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {"$ref": "#/components/schemas/CreateProductRequest"},
+                            "examples": {
+                                "redNotebook": {
+                                    "externalValue": "examples/create-product-request.json"
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {"$ref": "#/components/responses/ProductCreated"},
+                    "409": {"$ref": "#/components/responses/DuplicateSku"},
+                    "400": {"$ref": "#/components/responses/InvalidCreateProductRequest"},
+                    "413": {"$ref": "#/components/responses/RequestTooLarge"},
+                    "415": {"$ref": "#/components/responses/UnsupportedMediaType"},
+                    "401": {"$ref": "#/components/responses/AuthenticationRequired"},
+                    "403": {"$ref": "#/components/responses/WriteForbidden"}
+                }
+            }
+        },
+        "/api/v1/products/{productId}":{
+            "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ProductId"
+                    }
+                ],
+            "get": {
+                "summary": "Look up a product",
+                "description": "Requires ADMIN or STAFF. Returns the product with the supplied ID. Archived products remain readable and are returned with active set to false.",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/ProductReturned"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/InvalidResourceId"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationRequired"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/InsufficientRole"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ProductNotFound"
+                    }
+                }
+            },
+            "patch": {
+                "summary": "Update a product",
+                "description": "Requires ADMIN",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json":{
+                            "schema": {"$ref": "#/components/schemas/UpdateProductRequest"},
+                            "examples": {
+                                "priceUpdate": {
+                                    "externalValue": "examples/update-product-price-request.json"
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {"$ref": "#/components/responses/ProductReturned"},
+                    "401": {"$ref": "#/components/responses/AuthenticationRequired"},
+                    "403": {"$ref": "#/components/responses/WriteForbidden"},
+                    "404": {"$ref": "#/components/responses/ProductNotFound"},
+                    "413": {"$ref": "#/components/responses/RequestTooLarge"},
+                    "415": {"$ref": "#/components/responses/UnsupportedMediaType"},
+                    "400": {"$ref": "#/components/responses/InvalidUpdateProductRequest"},
+                    "409": {"$ref": "#/components/responses/ProductArchived"}
+                }
+            }
+        },
+        "/api/v1/products/{productId}/archive":{
+            "parameters": [
+                {"$ref": "#/components/parameters/ProductId"}
+            ],
+            "post":{
+                "summary": "Archive a product",
+                "description": "Requires ADMIN. Returns the product with active set to false, including when it was already archived. ",
+                "responses": {
+                    "200": {"$ref": "#/components/responses/ProductReturned"},
+                    "400": {"$ref": "#/components/responses/InvalidResourceId"},
+                    "401": {"$ref": "#/components/responses/AuthenticationRequired"},
+                    "403": {"$ref": "#/components/responses/WriteForbidden"},
+                    "404": {"$ref": "#/components/responses/ProductNotFound"}
+                }
+
+            }
+        },
+        "/api/v1/products/{productId}/stock-adjustments":{
+            "parameters": [
+                {"$ref": "#/components/parameters/ProductId"}
+            ],
+            "post":{
+                "summary": "Stock adjustment",
+                "description": "Requires STAFF",
+                "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+                "requestBody":{
+                    "required": true,
+                    "content": {
+                        "application/json":{
+                            "schema": {"$ref": "#/components/schemas/StockAdjustmentRequest"},
+                            "examples": {
+                                "archivedStockCorrection": {
+                                    "externalValue": "examples/archived-stock-correction-request.json"
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {"$ref": "#/components/responses/StockAdjustmentCreated"},
+                    "400": {"$ref": "#/components/responses/InvalidStockAdjustmentRequest"},
+                    "401": {"$ref": "#/components/responses/AuthenticationRequired"},
+                    "403": {"$ref": "#/components/responses/WriteForbidden"},
+                    "404": {"$ref": "#/components/responses/ProductNotFound"},
+                    "409": {"$ref": "#/components/responses/StockAdjustmentConflict"},
+                    "413": {"$ref": "#/components/responses/RequestTooLarge"},
+                    "415": {"$ref": "#/components/responses/UnsupportedMediaType"}
+                }
+            }
+        },
+        "/api/v1/orders":{
+            "post": {
+                "summary": "Place an order",
+                "description": "Requires STAFF",
+                "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+                "requestBody":{
+                    "required": true,
+                    "content": {
+                        "application/json":{
+                            "schema": {"$ref": "#/components/schemas/PlaceOrderRequest"},
+                            "examples": {
+                                "duplicateLines": {
+                                    "externalValue": "examples/place-order-duplicate-lines-request.json"
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {"$ref": "#/components/responses/OrderCreated"},
+                    "400": {"$ref": "#/components/responses/InvalidPlaceOrderRequest"},
+                    "401": {"$ref": "#/components/responses/AuthenticationRequired"},
+                    "403": {"$ref": "#/components/responses/WriteForbidden"},
+                    "404": {"$ref": "#/components/responses/ProductNotFound"},
+                    "409": {"$ref": "#/components/responses/PlaceOrderConflict"},
+                    "413": {"$ref": "#/components/responses/RequestTooLarge"},
+                    "415": {"$ref": "#/components/responses/UnsupportedMediaType"}
+                }
+            },
+            "get": {
+                "summary": "List orders",
+                "description": "Requires STAFF. This filters the orders by status first, then sorts the newest order first. At a matching timestamp the higher order ID comes first.",
+                "parameters": [{"$ref": "#/components/parameters/PageNumber"}, {"$ref": "#/components/parameters/PageSize"}, {"$ref": "#/components/parameters/ThisStatus"}],
+                "responses": {
+                    "200": {"$ref": "#/components/responses/OrderListSuccess"},
+                    "400": {"$ref": "#/components/responses/InvalidOrderListQuery"},
+                    "401": {"$ref": "#/components/responses/AuthenticationRequired"},
+                    "403": {"$ref": "#/components/responses/InsufficientRole"}
+                }
+            }
+        },
+        "/api/v1/orders/{orderId}": {
+            "parameters": [{"$ref": "#/components/parameters/OrderId"}],
+            "get": {
+                "summary": "Look up an order",
+                "description": "Requires STAFF",
+                "responses": {
+                    "200": {"$ref": "#/components/responses/OrderReturned"},
+                    "400": {"$ref": "#/components/responses/InvalidResourceId"},
+                    "401": {"$ref": "#/components/responses/AuthenticationRequired"},
+                    "403": {"$ref": "#/components/responses/InsufficientRole"},
+                    "404": {"$ref": "#/components/responses/OrderNotFound"}
+                }
+            }
+        },
+        "/api/v1/orders/{orderId}/cancellation": {
+            "parameters": [{"$ref": "#/components/parameters/OrderId"}],
+            "post": {
+                "summary": "Cancel an order",
+                "description": "Requires STAFF. Changes a PLACED order to CANCELLED and restores stock once. A repeated cancellation of the same order returns the already cancelled order.",
+                "responses": {
+                    "200": {"$ref": "#/components/responses/OrderReturned"},
+                    "400": {"$ref": "#/components/responses/InvalidResourceId"},
+                    "401": {"$ref": "#/components/responses/AuthenticationRequired"},
+                    "403": {"$ref": "#/components/responses/WriteForbidden"},
+                    "404": {"$ref": "#/components/responses/OrderNotFound"},
+                    "409": {"$ref": "#/components/responses/InvalidOrderTransition"}
+                }
+            }
+        },
+        "/api/v1/orders/{orderId}/fulfilment": {
+            "parameters": [{"$ref": "#/components/parameters/OrderId"}],
+            "post": {
+                "summary": "Fulfil an order",
+                "description": "Requires STAFF. Changes a PLACED order to FULFILLED. Stock already deducted when the order was placed is used. Repeating a fulfillment return the already fulfilled order.",
+                "responses": {
+                    "200": {"$ref": "#/components/responses/OrderReturned"},
+                    "400": {"$ref": "#/components/responses/InvalidResourceId"},
+                    "401": {"$ref": "#/components/responses/AuthenticationRequired"},
+                    "403": {"$ref": "#/components/responses/WriteForbidden"},
+                    "404": {"$ref": "#/components/responses/OrderNotFound"},
+                    "409": {"$ref": "#/components/responses/InvalidOrderTransition"}
+                }
+            }
+        },
+        "/api/v1/reports/low-stock": {
+            "get": {
+                "summary": "Returns low stock products",
+                "description": "Requires STAFF or VIEWER. Returns active products whose availableQuantity is less than or equal to their lowStockThreshold. Sorts by available quantity from lowest to highest, then by ascending product ID when quantities tie.",
+                "parameters": [{"$ref": "#/components/parameters/PageNumber"}, {"$ref": "#/components/parameters/PageSize"}],
+                "responses": {
+                    "200": {"$ref": "#/components/responses/LowStockReportSuccess"},
+                    "400": {"$ref": "#/components/responses/InvalidPagination"},
+                    "401": {"$ref": "#/components/responses/AuthenticationRequired"},
+                    "403": {"$ref": "#/components/responses/InsufficientRole"}
+                }
+            }
+        }
+    },
+
+"components": {
+    "parameters": {
+        "ProductId": {
+        "name": "productId",
+        "in": "path",
+        "required": true,
+        "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+            }
+        },
+        "IdempotencyKey":{
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Send exactly one Idempotency-Key header per request.",
+            "schema":{
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            }
+        },
+        "OrderId": {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+            }
+        },
+        "PageNumber": {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "This is the page number",
+            "schema": {"type": "integer", "minimum": 0, "maximum": 2147483647, "default": 0 }
+        },
+        "PageSize": {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "This is the page size",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 20}
+        },
+        "ThisStatus": {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "This is the order status",
+            "schema": {"$ref": "#/components/schemas/OrderResponse/properties/status"}
+        }
+    },
+"schemas": {
+    "Product": {
+        "type": "object",
+        "required": ["id", "sku", "name", "price", "active", "lowStockThreshold"],
+        "properties": {
+            "id":{ "type": "integer"},
+            "sku":{ "type": "string"},
+            "name":{ "type": "string"},
+            "price": { "type": "number"},
+            "active": { "type": "boolean"},
+            "lowStockThreshold": { "type": "integer"}
+        }
+    },
+    "CreateProductRequest": {
+        "type": "object",
+        "required": ["sku", "name", "price", "lowStockThreshold"],
+        "additionalProperties": false,
+        "properties": {
+            "sku": {"type": "string", "maxLength": 64, "pattern": "^[A-Z0-9][A-Z0-9_-]*$"},
+            "name": {"type": "string", "maxLength": 120, "pattern": "\\S"},
+            "price": {"type": "number", "minimum": 0, "maximum": 999999.99, "multipleOf": 0.01},
+            "lowStockThreshold": {"type": "integer", "minimum": 0, "maximum": 2147483647}
+        }
+    },
+    "ProductPage": {
+        "type": "object",
+        "required": ["items", "page", "size", "hasNext"],
+        "properties": {
+            "items": {
+                "type": "array",
+                "items": {"$ref": "#/components/schemas/Product"}
+            },
+            "page": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+            "size": { "type": "integer", "minimum": 1, "maximum": 100},
+            "hasNext": { "type": "boolean"}
+        }
+    },
+    "ApiError": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+            "code": {"type": "string"},
+            "message": {"type": "string"},
+            "field":{ "type": "string"}
+        }
+    },
+    "UpdateProductRequest":{
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": false,
+        "properties": {
+            "name": {"$ref": "#/components/schemas/CreateProductRequest/properties/name"},
+            "price": {"$ref": "#/components/schemas/CreateProductRequest/properties/price"},
+            "lowStockThreshold": {"$ref": "#/components/schemas/CreateProductRequest/properties/lowStockThreshold"}
+        }
+    },
+    "StockAdjustmentMovement":{
+        "type": "object",
+        "required": ["id", "productId", "quantityChange", "reason", "actorId", "occurredAt"],
+        "properties": {
+            "id": {"type": "integer"},
+            "productId": {"type": "integer"},
+            "quantityChange":{"type": "integer"},
+            "reason": {"type": "string"},
+            "actorId": {"type": "integer"},
+            "occurredAt": {"type": "string", "format": "date-time"}
+        }
+    },
+    "StockAdjustmentRequest":{
+         "type": "object",
+        "required": ["quantityChange", "reason"],
+        "additionalProperties": false,
+        "properties": {
+            "quantityChange": {"type": "integer", "minimum": -2147483647, "maximum": 2147483647},
+            "reason": {"type": "string"}
+        },
+        "oneOf": [
+            {
+                "properties": {
+                    "quantityChange": {"minimum": 1},
+                    "reason": {"const": "STOCK_RECEIVED"}
+                }
+            },
+            {
+                "properties": {
+                    "quantityChange": {"not": {"const": 0}},
+                    "reason": {"const": "STOCK_CORRECTION"}
+                }
+            }
+        ]
+    },
+    "OrderLineRequest": {
+        "type": "object",
+        "required": ["productId", "quantity"],
+        "additionalProperties": false,
+        "properties": {
+            "productId": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+            "quantity": {"type": "integer", "minimum": 1, "maximum": 2147483647}
+        }
+    },
+    "PlaceOrderRequest": {
+        "type": "object",
+        "required": ["lines"],
+        "additionalProperties": false,
+        "properties": {
+            "lines": {"type": "array", "minItems": 1, "maxItems": 200, "items": {"$ref": "#/components/schemas/OrderLineRequest"}}
+        }
+    },
+    "OrderLineResponse": {
+        "type": "object",
+        "required": ["productId", "quantity", "unitPrice", "lineTotal"],
+        "additionalProperties": false,
+        "properties": {
+            "productId": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+            "quantity": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+            "unitPrice": {"type":"number"},
+            "lineTotal": {"type": "number"}
+        }
+    },
+    "OrderResponse": {
+        "type": "object",
+        "required": ["id", "status", "currency", "createdAt", "lines", "total"],
+        "additionalProperties": false,
+        "properties": {
+            "id": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+            "status": {"type": "string", "enum": ["PLACED", "FULFILLED", "CANCELLED"]},
+            "currency": {"type": "string", "const": "GBP"},
+            "createdAt": {"type": "string", "format": "date-time"},
+            "lines": { "type": "array", "items": {"$ref": "#/components/schemas/OrderLineResponse"}},
+            "total": {"type": "number"}
+        }
+    },
+    "OrderSummary": {
+        "type": "object",
+        "required": ["createdAt", "id", "status", "currency", "total"],
+        "additionalProperties": false,
+        "properties": {
+            "createdAt": {"$ref": "#/components/schemas/OrderResponse/properties/createdAt"},
+            "id": {"$ref": "#/components/schemas/OrderResponse/properties/id"},
+            "status": {"$ref": "#/components/schemas/OrderResponse/properties/status"},
+            "currency": {"$ref": "#/components/schemas/OrderResponse/properties/currency"},
+            "total": {"$ref": "#/components/schemas/OrderResponse/properties/total"}
+        }
+    },
+    "OrderPage": {
+        "type": "object",
+        "required": ["items", "page", "size", "hasNext"],
+        "additionalProperties": false,
+        "properties": {
+            "items": {"type": "array", "items": {"$ref": "#/components/schemas/OrderSummary"}},
+            "page": {"$ref": "#/components/schemas/ProductPage/properties/page"},
+            "size": {"$ref": "#/components/schemas/ProductPage/properties/size"},
+            "hasNext": {"$ref": "#/components/schemas/ProductPage/properties/hasNext"}
+        }
+    },
+    "LowStockItem": {
+        "type": "object",
+        "required": ["sku", "name", "lowStockThreshold", "productId", "availableQuantity"],
+        "additionalProperties": false,
+        "properties": {
+            "sku": {"$ref": "#/components/schemas/Product/properties/sku"},
+            "name": {"$ref": "#/components/schemas/Product/properties/name"},
+            "lowStockThreshold": {"$ref": "#/components/schemas/Product/properties/lowStockThreshold"},
+            "productId": {"$ref": "#/components/parameters/ProductId/schema"},
+            "availableQuantity": {"type": "integer", "minimum": 0, "maximum": 2147483647}
+        }
+    },
+    "LowStockPage": {
+        "type": "object",
+        "required": ["items", "page", "size", "hasNext"],
+        "additionalProperties": false,
+        "properties": {
+            "items": {"type": "array","items": {"$ref": "#/components/schemas/LowStockItem"}},
+            "page": {"$ref": "#/components/schemas/ProductPage/properties/page"},
+            "size": {"$ref": "#/components/schemas/ProductPage/properties/size"},
+            "hasNext": {"$ref": "#/components/schemas/ProductPage/properties/hasNext"}
+        }
+    }
+},
+"responses": {
+    "AuthenticationRequired": {
+        "description": "A valid session is required (AUTHENTICATION_REQUIRED).",
+        "content": {
+            "application/json":{
+                "schema": {"$ref": "#/components/schemas/ApiError"}
+            }
+        }
+    },
+    "ProductListSuccess": {
+        "description": "Product page returned successfully",
+            "content": {
+                "application/json":{
+                    "schema": { "$ref": "#/components/schemas/ProductPage"},
+                    "examples": {
+                        "lastPage": {
+                            "externalValue": "examples/product-list-last-page-response.json"
+                        }
+                    }
+                }
+            }
+    },
+            "InvalidProductListQuery": {
+                 "description": "An invalid page or size returns (INVALID_PAGINATION). An active value other than true or false returns (INVALID_ACTIVE_FILTER).",
+                    "content":{
+                        "application/json":{
+                            "schema": {"$ref": "#/components/schemas/ApiError"}
+                        }
+                    }
+            },
+            "InsufficientRole": {
+                "description": "The signed-in account lacks permission (INSUFFICIENT_ROLE).",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/ApiError"}
+                    }
+                }
+            },
+            "ProductReturned": {
+                "description": "Product returned successfully",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/Product"}
+                    }
+                }
+            },
+            "ProductNotFound": {
+                "description": "No product matches the supplied ID (PRODUCT_NOT_FOUND)",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/ApiError"}
+                    }
+                }
+            },
+            "InvalidResourceId": {
+                "description": "The resource ID has an invalid format or is outside the allowed range (INVALID_ID)",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/ApiError"}
+                    }
+                }
+            },
+            "ProductCreated": {
+                "description": "Product created",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/Product"}
+                    }
+                },
+                "headers": {
+                    "Location": {
+                        "description": "URL of the created product.",
+                        "required": true,
+                        "schema": {"type": "string"},
+                        "example": "/api/v1/products/101"
+                    }
+                }
+            },
+            "DuplicateSku": {
+                "description": "A product with this SKU already exists (DUPLICATE_SKU)",
+                "content": {
+                    "application/json": {
+                        "schema": {"$ref": "#/components/schemas/ApiError"}
+                    }
+                }
+            },
+            "InvalidCreateProductRequest": {
+                "description": "The request body or the product field is invalid (MALFORMED_JSON, INVALID_REQUEST_BODY, UNKNOWN_FIELD, INVALID_SKU, INVALID_PRODUCT_NAME, INVALID_PRICE, INVALID_LOW_STOCK_THRESHOLD.)",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/ApiError"}
+                    }
+                }
+            },
+            "RequestTooLarge": {
+                "description": "The JSON request body exceeds 64 KiB (REQUEST_TOO_LARGE).",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/ApiError"}
+                    }
+                }
+            },
+            "UnsupportedMediaType": {
+                "description": "A supplied request body requires Content-Type: application/json (UNSUPPORTED_MEDIA_TYPE).",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/ApiError"}
+                    }
+                }
+            },
+            "WriteForbidden": {
+                "description": "The account lacks permission (INSUFFICIENT_ROLE), or an otherwise permitted write lacks a valid CSRF token (INVALID_CSRF_TOKEN).",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/ApiError"}
+                    }
+                }
+            },
+            "InvalidUpdateProductRequest": {
+                "description": "The product ID must use digits and be in the range 1 to 2,147,483,647 (INVALID_ID). The request body must be a nonempty JSON object (INVALID_REQUEST_BODY) with valid JSON syntax (MALFORMED_JSON). Only name, price, and lowStockThreshold may be supplied (UNKNOWN_FIELD). Invalid values, including null, return INVALID_PRODUCT_NAME, INVALID_PRICE, or INVALID_LOW_STOCK_THRESHOLD according to the field.",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/ApiError"}
+                    }
+                }
+            },
+            "ProductArchived": {
+                "description": "Updates cannot be made to an already archived product (PRODUCT_ARCHIVED)",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/ApiError"}
+                    }
+                }
+            },
+            "StockAdjustmentCreated": {
+                "description": "Stock adjustment successful",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/StockAdjustmentMovement"}
+                    }
+                }
+            },
+            "InvalidStockAdjustmentRequest": {
+                "description": "The product ID must use digits and be in the range 1 to 2,147,483,647 (INVALID_ID). The request body must be a nonempty JSON object (INVALID_REQUEST_BODY) with valid JSON syntax (MALFORMED_JSON). Only quantityChange and reason may be supplied in the JSON body (UNKNOWN_FIELD). Requires a valid quantity change and cannot have unsupported reasons (INVALID_STOCK_ADJUSTMENT). Idempotency key requires a valid header, cannot be repeated and cannot be missing (INVALID_IDEMPOTENCY_KEY)",
+                "content": {
+                    "application/json": {
+                        "schema": {"$ref": "#/components/schemas/ApiError"}
+                    }
+                }
+            },
+            "StockAdjustmentConflict": {
+                "description": "Archived product cannot receive new delivery (PRODUCT_ARCHIVED). Product quantity cannot be negative (INSUFFICIENT_STOCK). Product quantity cannot be increased above 2,147,483,647 (STOCK_LIMIT_EXCEEDED). Reusing an unexpired Idempotency-Key with a different product ID, quantityChange, or reason returns (IDEMPOTENCY_KEY_CONFLICT).",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/ApiError"}
+                    }
+                }
+            },
+            "OrderCreated": {
+                "description": "The order has been created",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/OrderResponse"}
+                    }
+                },
+                "headers": {
+                    "Location": {
+                        "description": "URL of the created order.",
+                        "required": true,
+                        "schema": {"type": "string"},
+                        "example": "/api/v1/orders/1001"
+                    }
+                }
+            },
+            "InvalidPlaceOrderRequest": {
+                "description": "An invalid product ID returns (INVALID_ID). A missing or empty body, or a JSON value other than an object, returns (INVALID_REQUEST_BODY). Broken JSON syntax returns (MALFORMED_JSON). An unsupported field returns (UNKNOWN_FIELD). The lines field must be an array with 1 to 200 entries (INVALID_ORDER_LINES). Each submitted quantity and each product's combined quantity must be an integer from 1 to 2,147,483,647 (INVALID_QUANTITY). A missing, repeated, or invalid Idempotency-Key header returns (INVALID_IDEMPOTENCY_KEY)",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/ApiError"},
+                        "examples": {
+                            "invalidOrder": {
+                                "externalValue": "examples/invalid-order-quantity-response.json"
+                            }
+                        }
+                    }
+                }
+            },
+            "PlaceOrderConflict":{
+                "description": "The requested quantity exceeds available stock (INSUFFICIENT_STOCK). The order includes an archived product (PRODUCT_ARCHIVED). The caller reused an unexpired Idempotency-Key with different products or combined quantities (IDEMPOTENCY_KEY_CONFLICT).",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/ApiError"},
+                        "examples": {
+                            "insufficientStock": {
+                                "externalValue": "examples/insufficient-stock-response.json"
+                            },
+                            "idempotencyConflict": {
+                                "externalValue": "examples/idempotency-key-conflict-response.json"
+                            }
+                        }
+                    }
+                }
+            },
+            "OrderReturned": {
+                "description": "Order returned successfully",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/OrderResponse"}
+                    }
+                }
+            },
+            "OrderNotFound": {
+                "description": "No order matches the supplied ID (ORDER_NOT_FOUND)",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/ApiError"}
+                    }
+                }
+            },
+            "OrderListSuccess": {
+                "description": "Page of orders returned successfully",
+                "content": {
+                    "application/json": {
+                        "schema": {"$ref": "#/components/schemas/OrderPage"}
+                    }
+                }
+            },
+            "InvalidOrderListQuery": {
+                "description": "An invalid status returns (INVALID_ORDER_STATUS). An invalid page or size returns (INVALID_PAGINATION).",
+                "content": {
+                    "application/json": {
+                        "schema": {"$ref": "#/components/schemas/ApiError"}
+                    }
+                }
+            },
+            "InvalidOrderTransition": {
+                "description": "Only a PLACED order can become a CANCELLED or FULFILLED order. Cancelling a FULFILLED order or fulfilling a CANCELLED order returns (INVALID_ORDER_TRANSITION).",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/ApiError"}
+                    }
+                }
+            },
+            "LowStockReportSuccess": {
+                "description": "Low stock reported successfully",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/LowStockPage"}
+                    }
+                }
+            },
+            "InvalidPagination": {
+                "description": "An invalid page or size returns (INVALID_PAGINATION)",
+                "content": {
+                    "application/json":{
+                        "schema": {"$ref": "#/components/schemas/ApiError"}
+                    }
+                }
+            }
+        }
+}
+}

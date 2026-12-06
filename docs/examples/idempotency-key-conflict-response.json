@@ -1,0 +1,4 @@
+{
+    "code": "IDEMPOTENCY_KEY_CONFLICT",
+    "message": "This idempotency key was already used with different order details."
+}
